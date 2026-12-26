@@ -4,6 +4,7 @@
   // Double-clicks and late clicks must not land on the screen that just appeared.
   const REVEAL_GUARD_MS = 700;
   const QUESTION_GUARD_MS = 400;
+  const REPEAT_CLICK_GUARD_MS = 1000;
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -28,7 +29,10 @@
   let revealTimer = 0;
   let revealedAt = 0;
 
-  const seconds = (n) => `${Number(n.toFixed(1))} ${n === 1 ? "second" : "seconds"}`;
+  const seconds = (n) => {
+    const shown = Number(n.toFixed(1));
+    return `${shown} ${shown === 1 ? "second" : "seconds"}`;
+  };
   const show = (id) => {
     for (const s of ["start", "game", "end"]) $(s).hidden = s !== id;
     scrollTo(0, 0);
@@ -113,8 +117,8 @@
   }
 
   function pick(i, repeatClick = false) {
-    if (!turn?.open || performance.now() - turn.openedAt < QUESTION_GUARD_MS) return;
-    if (repeatClick && !turn.wrong) return;
+    if (!turn?.open) return;
+    if (performance.now() - turn.openedAt < (repeatClick ? REPEAT_CLICK_GUARD_MS : QUESTION_GUARD_MS)) return;
     const button = $("grid").children[i];
     if (!button || button.disabled) return;
     advanceClock();
