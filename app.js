@@ -1,5 +1,5 @@
 {
-  const { RULES, carName, buildRound, pointsFor, cleanPace, nextPace, shuffle } = Quiz;
+  const { RULES, carName, buildRound, pointsFor, cleanPace, cleanBests, nextPace, shuffle } = Quiz;
   const REVEAL_MS = 3000;
   // Double-clicks and late clicks must not land on the screen that just appeared.
   const REVEAL_GUARD_MS = 700;
@@ -19,8 +19,9 @@
   };
 
   let pace = cleanPace(store.read("pace", null));
-  let best = store.read("best", null);
-  if (!Number.isFinite(best)) best = null;
+  let bests = cleanBests(store.read("bests", null), store.read("best", null));
+  let length = store.read("length", RULES.usualLength);
+  if (!RULES.roundLengths.includes(length)) length = RULES.usualLength;
   let round = [];
   let results = [];
   let score = 0;
@@ -44,8 +45,12 @@
     $("paceNote").textContent = pace.limit < pace.start
       ? `You've earned a faster timer: ${seconds(pace.limit)}. Move the slider to reset it.`
       : `Three first-try answers in a row take half a second off, down to ${RULES.fastestSeconds} seconds.`;
-    $("best").textContent = best === null ? "" : `Your best score is ${best}.`;
+    showBest();
     show("start");
+  }
+
+  function showBest() {
+    $("best").textContent = length in bests ? `Your best score for ${length} questions is ${bests[length]}.` : "";
   }
 
   function load(photo) {
@@ -58,7 +63,7 @@
   const ready = (img) => img.decode().catch(() => {});
 
   function startRound() {
-    round = buildRound(PHOTOS).map((q) => ({ ...q, images: null }));
+    round = buildRound(PHOTOS, Math.random, length).map((q) => ({ ...q, images: null }));
     results = [];
     score = 0;
     show("game");
@@ -71,7 +76,7 @@
     const mine = (turn = { index, q, wrong: 0, limit: pace.limit, used: 0, last: 0, open: false });
 
     $("target").textContent = carName(q.answer);
-    $("count").textContent = `${index + 1}/${round.length}`;
+    $("count").textContent = `Question ${index + 1} of ${round.length}`;
     $("score").textContent = score;
     drawTimer();
     $("grid").className = "loading";
@@ -88,7 +93,7 @@
     await Promise.all(q.images.map(ready));
     if (turn !== mine) return;
     $("grid").className = "";
-    $("say").textContent = `Find the ${carName(q.answer)}`;
+    $("say").textContent = `Question ${index + 1} of ${round.length}. Find the ${carName(q.answer)}`;
     turn.open = true;
     turn.openedAt = turn.last = performance.now();
     frame = requestAnimationFrame(tick);
@@ -194,15 +199,18 @@
     turn = null;
     const firstTry = results.filter((r) => r.found && !r.wrong).length;
     const found = results.filter((r) => r.found);
-    const isBest = best === null || score > best;
-    const previous = best;
-    if (isBest) store.write("best", (best = score));
+    const previous = bests[results.length];
+    const isBest = previous === undefined || score > previous;
+    if (isBest) {
+      bests[results.length] = score;
+      store.write("bests", bests);
+    }
 
     $("endTitle").textContent = `You scored ${score}`;
     const average = found.length
       ? ` You took ${seconds(found.reduce((sum, r) => sum + r.used, 0) / found.length)} on average to find a car.` : "";
     $("endStats").textContent = `${firstTry} of ${results.length} right on the first try.${average}`;
-    $("endPace").textContent = (previous === null ? "" : isBest ? `That beats your old best of ${previous}. ` : `Your best is ${best}. `)
+    $("endPace").textContent = (previous === undefined ? "" : isBest ? `That beats your old best of ${previous} for ${results.length} questions. ` : `Your best for ${results.length} questions is ${previous}. `)
       + `Your timer for the next round is ${seconds(pace.limit)}.`;
     $("review").replaceChildren(...results.map((r) => {
       const li = document.createElement("li");
@@ -224,6 +232,21 @@
     store.write("pace", pace);
     showStart();
   };
+  $("lengths").append(...RULES.roundLengths.map((n) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "length";
+    input.id = `length${n}`;
+    input.checked = n === length;
+    input.onchange = () => {
+      length = n;
+      store.write("length", n);
+      showBest();
+    };
+    label.append(input, String(n));
+    return label;
+  }));
   $("setup").onsubmit = (e) => { e.preventDefault(); startRound(); };
   $("again").onclick = startRound;
   $("change").onclick = showStart;
