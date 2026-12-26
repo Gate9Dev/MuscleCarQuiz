@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { buildRound, carName, cleanPace, lookAlike, nextPace, pointsFor } = require("../quiz.js");
+const { RULES, buildRound, carName, cleanBests, cleanPace, lookAlike, nextPace, pointsFor } = require("../quiz.js");
 const photos = require("../photos.js");
 
 test("a round is 20 different cars, each with one right photo out of four", () => {
@@ -16,6 +16,23 @@ test("a round is 20 different cars, each with one right photo out of four", () =
       choices.forEach((a, x) => choices.slice(x + 1).forEach((b) => assert.ok(!lookAlike(a, b))));
     }
   }
+});
+
+test("every round length has that many questions and never repeats a photo", () => {
+  for (const length of RULES.roundLengths) {
+    for (let i = 0; i < 50; i++) {
+      const round = buildRound(photos, Math.random, length);
+      assert.equal(round.length, length);
+      assert.equal(new Set(round.map((q) => q.answer)).size, length);
+    }
+  }
+});
+
+test("best scores are kept per round length, and the old single best counts for 20", () => {
+  assert.deepEqual(cleanBests(null, 3100), { 20: 3100 });
+  assert.deepEqual(cleanBests({ 10: 1500, 20: "x", 7: 1 }, 3100), { 10: 1500 });
+  assert.deepEqual(cleanBests(null, null), {});
+  assert.deepEqual(cleanBests(5, null), {});
 });
 
 test("points reward the right car and speed, and wrong picks cost points", () => {

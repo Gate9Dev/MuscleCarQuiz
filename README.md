@@ -1,6 +1,6 @@
 # Muscle car quiz
 
-The quiz names a make and model, and you click the right photo out of four. A round is 20 cars.
+The quiz names a make and model, and you click the right photo out of four. You choose 10, 20, 30 or 50 questions.
 
 Open `index.html` in a browser to play. There is nothing to install or build.
 
@@ -11,7 +11,8 @@ Open `index.html` in a browser to play. There is nothing to install or build.
 - When time runs out, the quiz shows the right car and counts a miss.
 - Points: 100 for the right car, up to 100 more for speed (an instant answer earns all 100, shrinking to none at 10 seconds), and minus 50 for each wrong pick. The same answer time earns the same points on any timer.
 - You choose 5 to 30 seconds per car. Three first-try answers in a row take half a second off, down to 3 seconds. Running out of time gives half a second back.
-- Your timer and best score are saved in your browser.
+- Your timer, number of questions and best score for each round length are saved in your browser.
+- There are 29 models, so rounds longer than that ask about some models twice, with a different photo.
 - Keys 1 to 4 pick a photo.
 
 The numbers are in `RULES` at the top of `quiz.js`.

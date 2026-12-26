@@ -1,7 +1,8 @@
 // Quiz rules with no page code, so they can be tested on their own.
 (function (root) {
   const RULES = {
-    roundLength: 20,
+    roundLengths: [10, 20, 30, 50],
+    usualLength: 20,
     choices: 4,
     rightPoints: 100, // for finding the right car
     speedPoints: 100, // extra for an instant answer, shrinking to 0 at speedSeconds
@@ -31,7 +32,7 @@
 
   // Each question is { answer, choices }, and no car is asked twice until every
   // car has been asked once.
-  function buildRound(photos, random = Math.random, length = RULES.roundLength) {
+  function buildRound(photos, random = Math.random, length = RULES.usualLength) {
     const byCar = new Map();
     for (const photo of shuffle(photos, random)) {
       const name = carName(photo);
@@ -75,6 +76,17 @@
     return { start, limit: limitOk ? limit : start, streak: streakOk ? streak : 0 };
   }
 
+  // Best scores are kept for each round length, as { 20: 3100 }. The first version
+  // saved one number, always from a round of 20.
+  function cleanBests(saved, oldBest) {
+    const bests = {};
+    for (const length of RULES.roundLengths) {
+      if (Number.isFinite(saved?.[length])) bests[length] = saved[length];
+    }
+    if (!saved && Number.isFinite(oldBest)) bests[20] = oldBest;
+    return bests;
+  }
+
   // pace = { start, limit, streak }. The timer shortens after a run of first-try
   // answers and gives half a second back when time runs out.
   function nextPace(pace, { found, wrong }) {
@@ -87,7 +99,7 @@
     return { ...pace, limit: Math.max(RULES.fastestSeconds, pace.limit - RULES.stepSeconds), streak: 0 };
   }
 
-  const api = { RULES, shuffle, carName, lookAlike, buildRound, pointsFor, cleanPace, nextPace };
+  const api = { RULES, shuffle, carName, lookAlike, buildRound, pointsFor, cleanPace, cleanBests, nextPace };
   if (typeof module !== "undefined") module.exports = api;
   else root.Quiz = api;
 })(globalThis);
