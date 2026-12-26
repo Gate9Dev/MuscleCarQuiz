@@ -1,6 +1,9 @@
 {
-  const { RULES, carName, buildRound, pointsFor, nextPace, shuffle } = Quiz;
+  const { RULES, carName, buildRound, pointsFor, cleanPace, nextPace, shuffle } = Quiz;
   const REVEAL_MS = 3000;
+  // Double-clicks and late clicks must not land on the screen that just appeared.
+  const REVEAL_GUARD_MS = 700;
+  const QUESTION_GUARD_MS = 400;
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -14,14 +17,16 @@
     },
   };
 
-  let pace = store.read("pace", { start: 10, limit: 10, streak: 0 });
+  let pace = cleanPace(store.read("pace", null));
   let best = store.read("best", null);
+  if (!Number.isFinite(best)) best = null;
   let round = [];
   let results = [];
   let score = 0;
   let turn = null; // the question on screen
   let frame = 0;
   let revealTimer = 0;
+  let revealedAt = 0;
 
   const seconds = (n) => `${Number(n.toFixed(1))} ${n === 1 ? "second" : "seconds"}`;
   const show = (id) => {
@@ -71,7 +76,7 @@
       b.type = "button";
       b.setAttribute("aria-label", `Photo ${i + 1}`);
       b.append(img);
-      b.onclick = () => pick(i);
+      b.onclick = (e) => pick(i, e.detail > 1);
       return b;
     }));
 
@@ -81,7 +86,7 @@
     $("grid").className = "";
     $("say").textContent = `Find the ${carName(q.answer)}`;
     turn.open = true;
-    turn.last = performance.now();
+    turn.openedAt = turn.last = performance.now();
     frame = requestAnimationFrame(tick);
     if (round[index + 1]) round[index + 1].images = round[index + 1].choices.map(load);
   }
@@ -107,8 +112,9 @@
     else frame = requestAnimationFrame(tick);
   }
 
-  function pick(i) {
-    if (!turn?.open) return;
+  function pick(i, repeatClick = false) {
+    if (!turn?.open || performance.now() - turn.openedAt < QUESTION_GUARD_MS) return;
+    if (repeatClick && !turn.wrong) return;
     const button = $("grid").children[i];
     if (!button || button.disabled) return;
     advanceClock();
@@ -128,7 +134,7 @@
     cancelAnimationFrame(frame);
     const { q, wrong, limit } = turn;
     const used = Math.min(turn.used, limit);
-    const points = pointsFor({ found, wrong, secondsLeft: limit - used, limit });
+    const points = pointsFor({ found, wrong, used });
     score += points;
     results.push({ answer: q.answer, found, wrong, used, points });
     $("score").textContent = score;
@@ -164,7 +170,12 @@
         [{ transform: `translate(${x}px,${y}px) scale(${scale})` }, { transform: "none" }],
         { duration: 350, easing: "cubic-bezier(.2,.8,.2,1)" });
     }
+    revealedAt = performance.now();
     revealTimer = setTimeout(next, REVEAL_MS);
+  }
+
+  function skipReveal(repeatClick = false) {
+    if (!repeatClick && performance.now() - revealedAt >= REVEAL_GUARD_MS) next();
   }
 
   function next() {
@@ -212,11 +223,11 @@
   $("setup").onsubmit = (e) => { e.preventDefault(); startRound(); };
   $("again").onclick = startRound;
   $("change").onclick = showStart;
-  $("reveal").onclick = next;
+  $("reveal").onclick = (e) => skipReveal(e.detail > 1);
   addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!$("reveal").hidden) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); skipReveal(); }
     } else if (!$("game").hidden && /^[1-4]$/.test(e.key)) pick(Number(e.key) - 1);
   });
   // Leaving the tab pauses the clock.

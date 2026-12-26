@@ -42,8 +42,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--white)}
 #game header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:end}
 #game header p{display:flex;gap:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #game header p b{font:600 26px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-#timer{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 3.2ch;gap:14px;align-items:center}
-#timer b{font:600 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+#timer{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+#timer b{font:600 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:right;min-width:4.2ch}
 /* The countdown is a pair of racing stripes that shorten. */
 #bar{display:block;height:20px;transform-origin:left;background:linear-gradient(var(--white) 0 13px,transparent 13px 16px,var(--white) 16px)}
 #timer.low #bar{background:linear-gradient(var(--red) 0 13px,transparent 13px 16px,var(--red) 16px)}
@@ -73,4 +73,14 @@ a{color:inherit}
   #game{height:auto;min-height:calc(100% - 52px);grid-template-rows:auto auto;align-content:start}
   #grid{grid-template-rows:none}
   #grid button{aspect-ratio:4/3}
+}
+/* Phones on their side: keep all four photos in view, each car whole */
+@media(max-height:480px) and (orientation:landscape){
+  #game{height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:8px;padding-block:8px}
+  #game header{grid-template-columns:minmax(0,1fr) auto;gap:4px 20px}
+  #game h1{font-size:28px}
+  #timer b{font-size:24px}
+  #bar{height:12px;background-size:100% 20px}
+  #grid{gap:8px}
+  #grid img{object-fit:contain}
 }

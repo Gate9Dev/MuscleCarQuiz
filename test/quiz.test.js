@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { buildRound, carName, lookAlike, nextPace, pointsFor } = require("../quiz.js");
+const { buildRound, carName, cleanPace, lookAlike, nextPace, pointsFor } = require("../quiz.js");
 const photos = require("../photos.js");
 
 test("a round is 20 different cars, each with one right photo out of four", () => {
@@ -19,11 +19,21 @@ test("a round is 20 different cars, each with one right photo out of four", () =
 });
 
 test("points reward the right car and speed, and wrong picks cost points", () => {
-  assert.equal(pointsFor({ found: true, wrong: 0, secondsLeft: 10, limit: 10 }), 200);
-  assert.equal(pointsFor({ found: true, wrong: 0, secondsLeft: 5, limit: 10 }), 150);
-  assert.equal(pointsFor({ found: true, wrong: 2, secondsLeft: 5, limit: 10 }), 50);
-  assert.equal(pointsFor({ found: false, wrong: 0, secondsLeft: 0, limit: 10 }), 0);
-  assert.equal(pointsFor({ found: false, wrong: 1, secondsLeft: 0, limit: 10 }), -50);
+  assert.equal(pointsFor({ found: true, wrong: 0, used: 0 }), 200);
+  assert.equal(pointsFor({ found: true, wrong: 0, used: 2.5 }), 175);
+  assert.equal(pointsFor({ found: true, wrong: 2, used: 5 }), 50);
+  assert.equal(pointsFor({ found: true, wrong: 0, used: 25 }), 100);
+  assert.equal(pointsFor({ found: false, wrong: 0, used: 10 }), 0);
+  assert.equal(pointsFor({ found: false, wrong: 1, used: 10 }), -50);
+});
+
+test("damaged saved timers fall back to one that works", () => {
+  const fresh = { start: 10, limit: 10, streak: 0 };
+  for (const bad of [null, undefined, {}, 5, "x", [], { start: "x", limit: null }, { start: 0, limit: 0 }]) {
+    assert.deepEqual(cleanPace(bad), fresh);
+  }
+  assert.deepEqual(cleanPace({ start: 20, limit: null, streak: 9 }), { start: 20, limit: 20, streak: 0 });
+  assert.deepEqual(cleanPace({ start: 20, limit: 12.5, streak: 2 }), { start: 20, limit: 12.5, streak: 2 });
 });
 
 test("three first-try answers in a row shorten the timer, down to 3 seconds", () => {

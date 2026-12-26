@@ -4,11 +4,13 @@
     roundLength: 20,
     choices: 4,
     rightPoints: 100, // for finding the right car
-    speedPoints: 100, // extra, scaled by the share of the timer left
+    speedPoints: 100, // extra for an instant answer, shrinking to 0 at speedSeconds
+    speedSeconds: 10, // fixed, so the same answer time earns the same on any timer
     wrongPenalty: 50, // for each wrong pick
     streakToSpeedUp: 3, // first-try answers in a row that shorten the timer
     stepSeconds: 0.5,
     fastestSeconds: 3,
+    startSeconds: { min: 5, max: 30, usual: 10 },
   };
 
   function shuffle(list, random = Math.random) {
@@ -56,11 +58,21 @@
     });
   }
 
-  function pointsFor({ found, wrong, secondsLeft, limit }) {
+  function pointsFor({ found, wrong, used }) {
     const earned = found
-      ? RULES.rightPoints + Math.round(RULES.speedPoints * Math.max(0, Math.min(1, secondsLeft / limit)))
+      ? RULES.rightPoints + Math.round(RULES.speedPoints * Math.max(0, 1 - used / RULES.speedSeconds))
       : 0;
     return earned - wrong * RULES.wrongPenalty;
+  }
+
+  // Saved data can be damaged, so anything unusable falls back to a fresh timer.
+  function cleanPace(saved) {
+    const { min, max, usual } = RULES.startSeconds;
+    const { start, limit, streak } = saved ?? {};
+    if (!Number.isFinite(start) || start < min || start > max) return { start: usual, limit: usual, streak: 0 };
+    const limitOk = Number.isFinite(limit) && limit >= RULES.fastestSeconds && limit <= start;
+    const streakOk = Number.isInteger(streak) && streak >= 0 && streak < RULES.streakToSpeedUp;
+    return { start, limit: limitOk ? limit : start, streak: streakOk ? streak : 0 };
   }
 
   // pace = { start, limit, streak }. The timer shortens after a run of first-try
@@ -75,7 +87,7 @@
     return { ...pace, limit: Math.max(RULES.fastestSeconds, pace.limit - RULES.stepSeconds), streak: 0 };
   }
 
-  const api = { RULES, shuffle, carName, lookAlike, buildRound, pointsFor, nextPace };
+  const api = { RULES, shuffle, carName, lookAlike, buildRound, pointsFor, cleanPace, nextPace };
   if (typeof module !== "undefined") module.exports = api;
   else root.Quiz = api;
 })(globalThis);

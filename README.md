@@ -9,7 +9,7 @@ Open `index.html` in a browser to play. There is nothing to install or build.
 - The right photo fills the window for 3 seconds, then the next car comes up. Click it to move on sooner.
 - A wrong photo gets a see-through red X, and you keep going until you find the right one.
 - When time runs out, the quiz shows the right car and counts a miss.
-- Points: 100 for the right car, up to 100 more for speed, and minus 50 for each wrong pick.
+- Points: 100 for the right car, up to 100 more for speed (an instant answer earns all 100, shrinking to none at 10 seconds), and minus 50 for each wrong pick. The same answer time earns the same points on any timer.
 - You choose 5 to 30 seconds per car. Three first-try answers in a row take half a second off, down to 3 seconds. Running out of time gives half a second back.
 - Your timer and best score are saved in your browser.
 - Keys 1 to 4 pick a photo.
