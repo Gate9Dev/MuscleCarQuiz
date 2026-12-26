@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muscle car quiz</title>
+<meta name="claude:search" content="A timed picture quiz about classic American muscle cars. It names a make and model, and the player clicks the matching photo out of four. A round is 20 cars, scored on accuracy and speed, with a countdown that gets shorter as the player improves. Blue with white racing stripes and large car photos.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="start" class="screen">
+  <div class="intro">
+    <h1>Muscle car quiz</h1>
+    <p>You get the name of a car and four photos. Click the right one before time runs out. A round is 20 cars.</p>
+    <form id="setup">
+      <label for="seconds">Seconds per car: <output id="secondsOut" for="seconds">10</output></label>
+      <input id="seconds" type="range" min="5" max="30" step="1" value="10">
+      <p id="paceNote" class="note"></p>
+      <button id="go" type="submit">Start the round</button>
+    </form>
+    <p id="best" class="note"></p>
+  </div>
+  <img id="hero" alt="">
+</main>
+
+<main id="game" class="screen" hidden>
+  <header>
+    <h1>Find the <span id="target"></span></h1>
+    <p><span>Car <b id="count"></b></span> <span>Score <b id="score">0</b></span></p>
+    <div id="timer"><i id="bar"></i><b id="left"></b></div>
+  </header>
+  <div id="grid"></div>
+</main>
+
+<main id="end" class="screen" hidden>
+  <div class="intro">
+    <h1 id="endTitle" tabindex="-1"></h1>
+    <p id="endStats"></p>
+    <p id="endPace"></p>
+    <button id="again" type="button">Play another round</button>
+    <button id="change" type="button" class="quiet">Change the timer</button>
+  </div>
+  <ol id="review"></ol>
+</main>
+
+<div id="reveal" role="button" tabindex="-1" aria-label="Next car" hidden>
+  <img id="revealImg" alt="">
+  <div><h2 id="revealName"></h2><p id="revealNote"></p><p id="revealCredit" class="note"></p></div>
+</div>
+
+<footer>
+  <details><summary>Photo credits</summary><ul id="credits"></ul></details>
+</footer>
+<p id="say" class="sr" aria-live="polite"></p>
+
+<script src="photos.js"></script>
+<script src="quiz.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
