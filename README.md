@@ -18,11 +18,15 @@ The numbers are in `RULES` at the top of `quiz.js`.
 
 ## Photos
 
-`scripts/photo-list.json` names the Wikimedia Commons photos. To add a car, add a line there and run:
+The photos were posted on Flickr under the CC BY 2.0 license, and the quiz lists every photographer under Photo credits. They come from the copies in Google's Open Images dataset.
 
-    WIKIMEDIA_CONTACT=<your web page or email> node scripts/fetch-photos.mjs
+`scripts/photo-list.json` names each photo. To add a car, add a line there with the photo's Open Images id and credit, then run:
 
-That downloads the photos and writes `photos.js` with each photographer and license, which the quiz shows under Photo credits. Cars with the same `family` look nearly alike, so they never appear as choices for the same question.
+    node scripts/fetch-photos.mjs
+
+You can also save your own photo in `photos/` and add it to `photos.js` by hand, but the next run of the script rewrites that file.
+
+Cars with the same `family` look nearly alike, so they never appear as choices for the same question.
 
 ## Tests
 
