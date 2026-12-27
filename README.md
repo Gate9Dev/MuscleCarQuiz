@@ -4,6 +4,8 @@ The quiz names a make and model, and you click the right photo out of four. You 
 
 Open `index.html` in a browser to play. There is nothing to install or build.
 
+[REQUIREMENTS.md](REQUIREMENTS.md) lists what was agreed and what is open to change.
+
 ## Rules
 
 - The right photo fills the window for 3 seconds, then the next car comes up. Click it to move on sooner.
