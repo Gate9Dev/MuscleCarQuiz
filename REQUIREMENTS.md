@@ -42,6 +42,7 @@ Claude's choice:
 
 - The right picture stays up for 3 seconds. You can click it to move on sooner.
 - Cars that look nearly alike, such as the Road Runner and GTX, are never choices for the same question.
+- The same car never comes up twice in a row.
 - Keys 1 to 4 also pick a picture.
 - Double-clicks and late clicks are ignored for a moment when a new screen appears, so they can't answer the next question.
 - The clock starts once all four pictures have loaded, and pauses when you leave the tab.

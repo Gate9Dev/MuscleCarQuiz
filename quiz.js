@@ -103,9 +103,20 @@
   function pickCarNamesToAsk(allCarNames, questionCount, getRandomNumber) {
     const carNamesToAsk = [];
     while (carNamesToAsk.length < questionCount) {
-      carNamesToAsk.push(...shuffleList(allCarNames, getRandomNumber));
+      const nextCarNames = shuffleList(allCarNames, getRandomNumber);
+      carNamesToAsk.push(...avoidStartingWith(carNamesToAsk.at(-1), nextCarNames));
     }
     return carNamesToAsk.slice(0, questionCount);
+  }
+
+  /**
+   * Moves the first name to the end when it is `previousCarName`. Without this,
+   * the last car of one shuffle could also be the first car of the next one, and
+   * the player would get the same car twice in a row.
+   */
+  function avoidStartingWith(previousCarName, carNames) {
+    const [firstCarName, ...otherCarNames] = carNames;
+    return firstCarName === previousCarName ? [...otherCarNames, firstCarName] : carNames;
   }
 
   /** Returns the right photo and three photos of other cars, in random order. */

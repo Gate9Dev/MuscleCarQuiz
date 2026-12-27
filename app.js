@@ -129,7 +129,7 @@ function saveValue(key, value) {
 // Kept from one visit to the next. quiz.js describes what a timer pace holds.
 let timerPace = QuizRules.repairTimerPace(readSavedValue(STORAGE_KEYS.timerPace));
 let roundLength = QuizRules.repairRoundLength(readSavedValue(STORAGE_KEYS.roundLength));
-const bestTimes = QuizRules.repairBestTimes(readSavedValue(STORAGE_KEYS.bestTimes));
+let bestTimes = QuizRules.repairBestTimes(readSavedValue(STORAGE_KEYS.bestTimes));
 
 // The current round.
 let questions = [];
@@ -189,6 +189,7 @@ function isRepeatClick(clickEvent) {
 // -----------------------------------------------------------------------------
 
 function showStartScreen() {
+  refreshBestTimes();
   showTimerSettings();
   showBestTimeNote();
   showScreen(page.startScreen);
@@ -203,6 +204,16 @@ function showTimerSettings() {
   page.timerNote.textContent = hasShorterLimit
     ? `You've earned a shorter time limit: ${formatSeconds(timerPace.limit)}. Move the slider to reset it.`
     : `Three first-try answers in a row take half a second off, down to ${QuizRules.RULES.fastestSeconds} seconds.`;
+}
+
+/**
+ * Picks up best times that the quiz saved in another tab since this one opened.
+ * Without this, saving here would erase them. The times this tab already knows
+ * are kept too, because a browser that blocks saving gives nothing back.
+ */
+function refreshBestTimes() {
+  const savedBestTimes = QuizRules.repairBestTimes(readSavedValue(STORAGE_KEYS.bestTimes));
+  bestTimes = { ...bestTimes, ...savedBestTimes };
 }
 
 /** Shows the best time for the chosen settings, if there is one yet. */
@@ -461,6 +472,7 @@ function markWrongPick(button) {
 function finishQuestion(foundRightCar) {
   currentQuestion.isAcceptingPicks = false;
   stopClock();
+  showClock(); // so that the clock stops at the same time as the result says
 
   const result = createQuestionResult(foundRightCar);
   recordQuestionResult(result);
@@ -560,9 +572,11 @@ function animateFullScreenCar(smallPhotoBox) {
 
 /** Opens the visible area from the edges of the small photo to the full screen. */
 function animateVisibleArea(smallPhotoBox) {
+  // The full-screen car starts below the title bar, so measure from its own top.
+  const fullScreenCarTop = page.fullScreenCar.getBoundingClientRect().top;
   // inset() takes the distance from each edge, in this order.
   const distanceFromEdges = [
-    smallPhotoBox.top,
+    smallPhotoBox.top - fullScreenCarTop,
     window.innerWidth - smallPhotoBox.right,
     window.innerHeight - smallPhotoBox.bottom,
     smallPhotoBox.left,
@@ -619,6 +633,8 @@ function goToNextQuestion() {
 
 function showScoreScreen() {
   currentQuestion = null;
+
+  refreshBestTimes();
 
   // Read the old best time before the new one can replace it.
   const previousBestTime = bestTimes[getRoundBestTimeName()];

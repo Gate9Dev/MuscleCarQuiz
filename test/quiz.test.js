@@ -43,6 +43,13 @@ test("every round length has that many questions and never repeats a photo", () 
   }
 });
 
+test("the same car is never asked twice in a row", () => {
+  for (let roundNumber = 0; roundNumber < 500; roundNumber++) {
+    const carNames = buildRound(photos, 50).map((question) => getCarName(question.answer));
+    carNames.slice(1).forEach((carName, index) => assert.notEqual(carName, carNames[index]));
+  }
+});
+
 test("the score is the time used, and each wrong pick adds 3 seconds", () => {
   const settings = { secondsUsed: 2.54, startSeconds: 10 };
   assert.equal(calculateScoreSeconds({ ...settings, foundRightCar: true, wrongPickCount: 0 }), 2.5);
