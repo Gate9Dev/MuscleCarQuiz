@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Muscle car quiz</title>
-<meta name="claude:search" content="A timed picture quiz about classic American muscle cars. It names a make and model, and the player clicks the matching photo out of four. A round is 10, 20, 30 or 50 questions, scored on accuracy and speed, with a countdown that gets shorter as the player improves. Blue with white racing stripes and large car photos.">
+<meta name="claude:search" content="A timed picture quiz about classic American muscle cars. It names a make and model, and the player clicks the matching photo out of four. A round is 10, 20, 30 or 50 questions, scored by total time, with a clock that counts up to a limit and wrong picks that add seconds. Blue with white racing stripes and large car photos.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,7 @@
 <main id="start" class="screen">
   <div class="intro">
     <h2>Pick the right car out of four</h2>
-    <p>You get the name of a car and four photos. Click the right one before time runs out.</p>
+    <p>You get the name of a car and four photos. Click the right one before time runs out. Your score is your total time, so lower is better.</p>
     <form id="setup" autocomplete="off">
       <fieldset id="lengths"><legend>Number of questions</legend></fieldset>
       <label for="seconds">Seconds per car: <output id="secondsOut" for="seconds">10</output></label>
@@ -28,9 +28,9 @@
 
 <main id="game" class="screen" hidden>
   <div id="ask">
-    <p><b id="count"></b> <span>Score <b id="score">0</b></span></p>
+    <p><b id="count"></b> <span>Total <b id="score">0.0 s</b></span></p>
     <h2>Find the <span id="target"></span></h2>
-    <div id="timer"><i id="bar"></i><b id="left"></b></div>
+    <div id="timer"><span id="track"><i id="bar"></i></span><b id="left"></b></div>
   </div>
   <div id="grid"></div>
 </main>
