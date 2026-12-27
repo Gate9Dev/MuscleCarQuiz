@@ -1,9 +1,9 @@
 /*
  * quiz.js: the rules of the quiz.
  *
- * This file decides which cars are asked, how many points an answer earns and
- * how fast the timer runs. It never touches the page, so the tests in
- * test/quiz.test.js can check the rules without a browser. Everything you see
+ * This file decides which cars are asked, how many seconds an answer adds to the
+ * score and how long the time limit is. It never touches the page, so the tests
+ * in test/quiz.test.js can check the rules without a browser. Everything you see
  * on screen is in app.js.
  *
  * Words used in this file:
@@ -12,9 +12,9 @@
  *               several photos.
  *   question    { answer, choices }. `choices` is four photos, and `answer` is
  *               the one that matches the car name being asked.
- *   timer pace  { start, limit, streak }, which describes the player's timer:
+ *   timer pace  { start, limit, streak }, which describes the player's time limit:
  *                 start   the seconds per car chosen with the slider
- *                 limit   the seconds per car right now, after any speeding up
+ *                 limit   the seconds per car right now, after getting shorter
  *                 streak  first-try answers in a row since the last change
  *               The browser saves these three names, so renaming them would
  *               reset the timer of everyone who has played before.
@@ -30,19 +30,16 @@
     defaultRoundLength: 20,
     choicesPerQuestion: 4,
 
-    // Points
-    pointsForRightCar: 100,
-    maxSpeedPoints: 100, // extra points for an instant answer
-    secondsUntilNoSpeedPoints: 10, // the extra points shrink to 0 by this time
-    pointsLostPerWrongPick: 50,
+    // Score, which is the total time of the round, so lower is better
+    secondsAddedPerWrongPick: 3,
 
-    // Timer
+    // Time limit
     minStartSeconds: 5,
     maxStartSeconds: 30,
     defaultStartSeconds: 10,
-    fastestSeconds: 3, // the timer never gets shorter than this
-    firstTryAnswersToSpeedUp: 3, // this many in a row make the timer shorter
-    secondsPerTimerChange: 0.5,
+    fastestSeconds: 3, // the time limit never gets shorter than this
+    firstTryAnswersToShorten: 3, // this many in a row make the limit shorter
+    secondsPerLimitChange: 0.5,
   };
 
   // ---------------------------------------------------------------------------
@@ -144,55 +141,79 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Points
+  // Score
+  //
+  // The score is the total time of the round in seconds. Lower is better.
   // ---------------------------------------------------------------------------
 
   /**
-   * Returns the extra points for speed. They depend only on how long the answer
-   * took, not on the timer setting, so a shorter timer never costs points.
+   * Rounds to one decimal, which is what the player sees. Rounding every time
+   * before adding it makes the total match the times shown for each car. It also
+   * hides the tiny errors that computers make when they add decimals.
    */
-  function calculateSpeedPoints(secondsUsed) {
-    const shareOfPointsLeft = Math.max(0, 1 - secondsUsed / RULES.secondsUntilNoSpeedPoints);
-    return Math.round(RULES.maxSpeedPoints * shareOfPointsLeft);
+  function roundToTenth(seconds) {
+    return Math.round(seconds * 10) / 10;
   }
 
   /**
-   * Returns the points for one question. The result can be below zero, because
-   * wrong picks cost points even when the player never finds the right car.
+   * Returns the seconds that one question adds to the score.
+   *
+   * When time ran out, that is the player's full setting (`startSeconds`), even
+   * if the time limit has become shorter since. Otherwise a shorter limit would
+   * make missing a car cheaper.
    */
-  function calculatePoints({ foundRightCar, wrongPickCount, secondsUsed }) {
-    const pointsEarned = foundRightCar ? RULES.pointsForRightCar + calculateSpeedPoints(secondsUsed) : 0;
-    return pointsEarned - wrongPickCount * RULES.pointsLostPerWrongPick;
+  function calculateScoreSeconds({ foundRightCar, wrongPickCount, secondsUsed, startSeconds }) {
+    const secondsForAnswer = foundRightCar ? secondsUsed : startSeconds;
+    return roundToTenth(secondsForAnswer + calculateWrongPickSeconds(wrongPickCount));
+  }
+
+  /** Returns the seconds added for a number of wrong picks. */
+  function calculateWrongPickSeconds(wrongPickCount) {
+    return wrongPickCount * RULES.secondsAddedPerWrongPick;
+  }
+
+  /** Adds up seconds without the tiny errors of adding decimals. */
+  function addSeconds(firstSeconds, secondSeconds) {
+    return roundToTenth(firstSeconds + secondSeconds);
+  }
+
+  /**
+   * Returns the name under which a best time is kept. Best times are separate for
+   * each number of questions and seconds setting, because those change how long
+   * a round can take.
+   */
+  function getBestTimeName(roundLength, startSeconds) {
+    return `${roundLength} questions, ${startSeconds} seconds`;
   }
 
   // ---------------------------------------------------------------------------
   // Timer pace (see the top of this file for what it holds)
   // ---------------------------------------------------------------------------
 
-  /** Returns a fresh timer that has not sped up yet. */
+  /** Returns a fresh time limit that has not become shorter yet. */
   function createTimerPace(startSeconds) {
     return { start: startSeconds, limit: startSeconds, streak: 0 };
   }
 
-  /** Makes the timer half a second shorter, and starts counting a new streak. */
-  function speedUpTimer(timerPace) {
-    const shorterLimit = timerPace.limit - RULES.secondsPerTimerChange;
+  /** Makes the time limit half a second shorter, and starts counting a new streak. */
+  function shortenTimeLimit(timerPace) {
+    const shorterLimit = timerPace.limit - RULES.secondsPerLimitChange;
     return { ...timerPace, limit: Math.max(RULES.fastestSeconds, shorterLimit), streak: 0 };
   }
 
   /** Gives half a second back, but never more than the player's own setting. */
-  function slowDownTimer(timerPace) {
-    const longerLimit = timerPace.limit + RULES.secondsPerTimerChange;
+  function lengthenTimeLimit(timerPace) {
+    const longerLimit = timerPace.limit + RULES.secondsPerLimitChange;
     return { ...timerPace, limit: Math.min(timerPace.start, longerLimit), streak: 0 };
   }
 
   /** Returns the timer pace to use after a question has been answered. */
   function updateTimerPace(timerPace, { foundRightCar, wrongPickCount }) {
-    if (!foundRightCar) return slowDownTimer(timerPace);
+    if (!foundRightCar) return lengthenTimeLimit(timerPace);
     if (wrongPickCount > 0) return { ...timerPace, streak: 0 };
 
     const newStreak = timerPace.streak + 1;
-    if (newStreak >= RULES.firstTryAnswersToSpeedUp) return speedUpTimer(timerPace);
+    if (newStreak >= RULES.firstTryAnswersToShorten) return shortenTimeLimit(timerPace);
     return { ...timerPace, streak: newStreak };
   }
 
@@ -215,7 +236,7 @@
       return createTimerPace(RULES.defaultStartSeconds);
     }
     const isLimitUsable = isNumberInRange(limit, RULES.fastestSeconds, start);
-    const isStreakUsable = Number.isInteger(streak) && isNumberInRange(streak, 0, RULES.firstTryAnswersToSpeedUp - 1);
+    const isStreakUsable = Number.isInteger(streak) && isNumberInRange(streak, 0, RULES.firstTryAnswersToShorten - 1);
     return {
       start,
       limit: isLimitUsable ? limit : start,
@@ -224,20 +245,15 @@
   }
 
   /**
-   * Turns saved best scores into an object that is safe to use. It holds one
-   * score per round length, such as { 10: 1500, 20: 3100 }.
-   *
-   * The first version of the quiz had only 20-question rounds and saved a single
-   * number. `oldSingleBestScore` is that number, and it counts for 20 questions.
+   * Turns saved best times into an object that is safe to use. It holds seconds
+   * under the names from getBestTimeName, such as
+   * { "20 questions, 10 seconds": 84.3 }.
    */
-  function repairBestScores(savedBestScores, oldSingleBestScore) {
-    const bestScores = {};
-    for (const roundLength of RULES.roundLengths) {
-      const savedScore = savedBestScores?.[roundLength];
-      if (Number.isFinite(savedScore)) bestScores[roundLength] = savedScore;
-    }
-    if (!savedBestScores && Number.isFinite(oldSingleBestScore)) bestScores[20] = oldSingleBestScore;
-    return bestScores;
+  function repairBestTimes(savedBestTimes) {
+    const usableEntries = Object.entries(savedBestTimes ?? {}).filter(([, seconds]) =>
+      isNumberInRange(seconds, 0, Number.MAX_VALUE),
+    );
+    return Object.fromEntries(usableEntries);
   }
 
   /** Returns the saved round length, or the default when it isn't one we offer. */
@@ -255,11 +271,14 @@
     areTooAlike,
     shuffleList,
     buildRound,
-    calculatePoints,
+    calculateScoreSeconds,
+    calculateWrongPickSeconds,
+    addSeconds,
+    getBestTimeName,
     createTimerPace,
     updateTimerPace,
     repairTimerPace,
-    repairBestScores,
+    repairBestTimes,
     repairRoundLength,
   };
 

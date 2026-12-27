@@ -50,22 +50,23 @@ Claude's choice:
 
 Agreed:
 
-- The score depends on picking the right car and on how fast you pick it.
-- Each wrong pick costs points.
-- The timer gets shorter as you get better.
-- The best score is kept separately for each number of questions.
+- The timer counts up from 0 to the seconds per car.
+- The score is the total time for the round in seconds. Lower is better, and there are no points.
+- Each wrong pick adds 3 seconds.
+- Running out of time adds the full seconds-per-car setting and counts as a miss.
+- Three first-try answers in a row take half a second off the time limit. A miss still adds the full setting, so a shorter limit never helps the score.
+- The best time is kept separately for each number of questions and seconds setting.
 
 Claude's choice:
 
-- The right car earns 100 points.
-- Speed earns up to 100 more. An instant answer earns all 100, shrinking to none at 10 seconds, and this is the same on any timer setting.
-- Each wrong pick costs 50 points. The score can go below zero.
-- Running out of time earns nothing.
-- Three first-try answers in a row take half a second off the timer, down to 3 seconds. A wrong pick starts the count of three again.
+- A bar fills as the timer counts up, and turns red when 30% of the time is left.
+- The time limit gets no shorter than 3 seconds. A wrong pick starts the count of three again.
 - Running out of time gives half a second back, up to the time you set.
-- The shorter timer carries over to the next round. Moving the seconds slider resets it.
-- The score screen shows your first-try count, your average time, and every car from the round.
-- The timer, number of questions and best scores are saved in the browser you play in, so they don't follow you to another device.
+- The shorter limit carries over to the next round. Moving the seconds slider resets it.
+- Each car's time is rounded to a tenth of a second, so the times shown add up to the total.
+- The 3 seconds for a wrong pick go on the total, not on the running timer.
+- The score screen shows your first-try count, your average time, and every car from the round with the seconds it added.
+- The time limit, number of questions and best times are saved in the browser you play in, so they don't follow you to another device.
 
 ## Photos
 

@@ -3,14 +3,14 @@
  *
  * index.html loads three scripts in this order:
  *   photos.js  the list of car photos, as PHOTOS
- *   quiz.js    the rules: questions, points and timer speed, as QuizRules
+ *   quiz.js    the rules: questions, score and time limit, as QuizRules
  *   app.js     this file, which shows the quiz and reacts to the player
  *
  * How a round flows through this file:
  *   startRound -> showQuestion -> handlePhotoPick -> finishQuestion
  *     -> showFullScreenCar -> goToNextQuestion -> showQuestion ... -> showScoreScreen
  *
- * To change points, timer speeds or round lengths, edit RULES in quiz.js.
+ * To change the score, time limits or round lengths, edit RULES in quiz.js.
  * To change colors and layout, edit style.css.
  */
 
@@ -42,8 +42,9 @@ const STORAGE_PREFIX = "mcq.";
 const STORAGE_KEYS = {
   timerPace: "pace",
   roundLength: "length",
-  bestScores: "bests",
-  oldSingleBestScore: "best", // written only by the first version of the quiz
+  bestTimes: "bestTimes",
+  // Earlier versions kept scores in points under "best" and "bests". Don't use
+  // those names for anything else.
 };
 
 // -----------------------------------------------------------------------------
@@ -60,14 +61,14 @@ const page = {
   secondsSlider: document.getElementById("seconds"),
   secondsLabel: document.getElementById("secondsOut"),
   timerNote: document.getElementById("paceNote"),
-  bestScoreNote: document.getElementById("best"),
+  bestTimeNote: document.getElementById("best"),
   startScreenPhoto: document.getElementById("hero"),
 
   // Question screen
   questionScreen: document.getElementById("game"),
   carNameToFind: document.getElementById("target"),
   questionNumber: document.getElementById("count"),
-  score: document.getElementById("score"),
+  totalTime: document.getElementById("score"),
   timer: document.getElementById("timer"),
   timerBar: document.getElementById("bar"),
   timerSeconds: document.getElementById("left"),
@@ -82,9 +83,9 @@ const page = {
 
   // Score screen
   scoreScreen: document.getElementById("end"),
-  finalScore: document.getElementById("endTitle"),
+  finalTime: document.getElementById("endTitle"),
   roundSummary: document.getElementById("endStats"),
-  bestScoreSummary: document.getElementById("endPace"),
+  bestTimeSummary: document.getElementById("endPace"),
   reviewList: document.getElementById("review"),
   playAgainButton: document.getElementById("again"),
   changeSettingsButton: document.getElementById("change"),
@@ -128,15 +129,12 @@ function saveValue(key, value) {
 // Kept from one visit to the next. quiz.js describes what a timer pace holds.
 let timerPace = QuizRules.repairTimerPace(readSavedValue(STORAGE_KEYS.timerPace));
 let roundLength = QuizRules.repairRoundLength(readSavedValue(STORAGE_KEYS.roundLength));
-const bestScores = QuizRules.repairBestScores(
-  readSavedValue(STORAGE_KEYS.bestScores),
-  readSavedValue(STORAGE_KEYS.oldSingleBestScore),
-);
+const bestTimes = QuizRules.repairBestTimes(readSavedValue(STORAGE_KEYS.bestTimes));
 
 // The current round.
 let questions = [];
 let questionResults = []; // one entry for each finished question
-let roundScore = 0;
+let roundSeconds = 0; // the score: total time so far, with added seconds
 
 // The question on screen, made by createCurrentQuestion. It is null between rounds.
 let currentQuestion = null;
@@ -154,11 +152,6 @@ let fullScreenCarShownAt = 0;
 function formatSeconds(seconds) {
   const roundedSeconds = Number(seconds.toFixed(1));
   return `${roundedSeconds} ${roundedSeconds === 1 ? "second" : "seconds"}`;
-}
-
-/** Writes points with their sign, such as "+150" or "−50". */
-function formatPoints(points) {
-  return points < 0 ? `−${-points}` : `+${points}`;
 }
 
 /** Shows one of the three screens and hides the other two. */
@@ -197,40 +190,41 @@ function isRepeatClick(clickEvent) {
 
 function showStartScreen() {
   showTimerSettings();
-  showBestScoreNote();
+  showBestTimeNote();
   showScreen(page.startScreen);
 }
 
-/** Shows the chosen seconds per car, and whether the timer has sped up. */
+/** Shows the chosen seconds per car, and whether the limit is shorter now. */
 function showTimerSettings() {
   page.secondsSlider.value = timerPace.start;
   page.secondsLabel.value = timerPace.start;
 
-  const hasFasterTimer = timerPace.limit < timerPace.start;
-  page.timerNote.textContent = hasFasterTimer
-    ? `You've earned a faster timer: ${formatSeconds(timerPace.limit)}. Move the slider to reset it.`
+  const hasShorterLimit = timerPace.limit < timerPace.start;
+  page.timerNote.textContent = hasShorterLimit
+    ? `You've earned a shorter time limit: ${formatSeconds(timerPace.limit)}. Move the slider to reset it.`
     : `Three first-try answers in a row take half a second off, down to ${QuizRules.RULES.fastestSeconds} seconds.`;
 }
 
-/** Shows the best score for the chosen round length, if there is one yet. */
-function showBestScoreNote() {
-  const bestScore = bestScores[roundLength];
-  page.bestScoreNote.textContent =
-    bestScore === undefined ? "" : `Your best score for ${roundLength} questions is ${bestScore}.`;
+/** Shows the best time for the chosen settings, if there is one yet. */
+function showBestTimeNote() {
+  const bestTime = bestTimes[QuizRules.getBestTimeName(roundLength, timerPace.start)];
+  page.bestTimeNote.textContent =
+    bestTime === undefined ? "" : `Your best time with these settings is ${formatSeconds(bestTime)}.`;
 }
 
-/** Runs when the player moves the slider. The timer starts over at that speed. */
+/** Runs when the player moves the slider. The time limit starts over from there. */
 function handleSecondsSliderChange() {
   timerPace = QuizRules.createTimerPace(Number(page.secondsSlider.value));
   saveValue(STORAGE_KEYS.timerPace, timerPace);
   showTimerSettings();
+  showBestTimeNote();
 }
 
 /** Runs when the player chooses 10, 20, 30 or 50 questions. */
 function handleRoundLengthChange(newRoundLength) {
   roundLength = newRoundLength;
   saveValue(STORAGE_KEYS.roundLength, roundLength);
-  showBestScoreNote();
+  showBestTimeNote();
 }
 
 /** Creates one of the "Number of questions" choices. */
@@ -254,7 +248,7 @@ function createRoundLengthOption(optionLength) {
 function startRound() {
   questions = QuizRules.buildRound(PHOTOS, roundLength);
   questionResults = [];
-  roundScore = 0;
+  roundSeconds = 0;
   showScreen(page.questionScreen);
   showQuestion(0);
 }
@@ -280,7 +274,7 @@ async function showQuestion(questionIndex) {
 
   const images = getQuestionImages(questionIndex);
   showQuestionHeader();
-  showTimeLeft();
+  showClock();
   page.photoGrid.className = "loading"; // style.css hides the photos for now
   page.photoGrid.replaceChildren(...images.map(createPhotoButton));
 
@@ -315,11 +309,16 @@ function getQuestionNumberText() {
   return `Question ${currentQuestion.index + 1} of ${questions.length}`;
 }
 
-/** Shows the car to find, the question number and the score so far. */
+/** Shows the car to find, the question number and the total time so far. */
 function showQuestionHeader() {
   page.carNameToFind.textContent = QuizRules.getCarName(currentQuestion.question.answer);
   page.questionNumber.textContent = getQuestionNumberText();
-  page.score.textContent = roundScore;
+  showTotalTime(roundSeconds);
+}
+
+/** Shows the total time of the round, always with one decimal, such as "12.0 s". */
+function showTotalTime(seconds) {
+  page.totalTime.textContent = `${seconds.toFixed(1)} s`;
 }
 
 /** Tells players who use a screen reader what to look for. */
@@ -365,7 +364,7 @@ function stopClock() {
 function runClock() {
   if (!currentQuestion.isAcceptingPicks) return;
   addElapsedTime();
-  showTimeLeft();
+  showClock();
   if (isTimeUp()) {
     finishQuestion(false);
   } else {
@@ -384,12 +383,14 @@ function isTimeUp() {
   return currentQuestion.secondsUsed >= currentQuestion.timeLimit;
 }
 
-/** Draws the shrinking bar and the seconds that are left. */
-function showTimeLeft() {
-  const { timeLimit, secondsUsed } = currentQuestion;
-  const secondsLeft = Math.max(0, timeLimit - secondsUsed);
-  page.timerBar.style.transform = `scaleX(${secondsLeft / timeLimit})`;
-  page.timerSeconds.textContent = secondsLeft.toFixed(1);
+/** Draws the growing bar and the seconds, which count up to the time limit. */
+function showClock() {
+  const { timeLimit } = currentQuestion;
+  // The clock can run a few milliseconds past the limit before it stops.
+  const secondsToShow = Math.min(currentQuestion.secondsUsed, timeLimit);
+  const secondsLeft = timeLimit - secondsToShow;
+  page.timerBar.style.transform = `scaleX(${secondsToShow / timeLimit})`;
+  page.timerSeconds.textContent = secondsToShow.toFixed(1);
   page.timer.className = secondsLeft <= timeLimit * LOW_TIME_SHARE ? "low" : "";
 }
 
@@ -436,16 +437,17 @@ function isRightPhoto(photoIndex) {
   return choices[photoIndex] === answer;
 }
 
-/** Puts a red X over a wrong photo and takes the points off the score shown. */
+/** Puts a red X over a wrong photo and adds seconds to the total time shown. */
 function markWrongPick(button) {
   currentQuestion.wrongPickCount++;
   button.disabled = true;
   button.insertAdjacentHTML("beforeend", RED_X_SVG);
 
-  // roundScore itself changes in finishQuestion, which counts the wrong picks.
-  const { pointsLostPerWrongPick } = QuizRules.RULES;
-  page.score.textContent = roundScore - currentQuestion.wrongPickCount * pointsLostPerWrongPick;
-  page.screenReaderMessage.textContent = `Wrong, minus ${pointsLostPerWrongPick} points. Keep looking.`;
+  // roundSeconds itself changes in finishQuestion, which counts the wrong picks.
+  const addedSeconds = QuizRules.calculateWrongPickSeconds(currentQuestion.wrongPickCount);
+  showTotalTime(QuizRules.addSeconds(roundSeconds, addedSeconds));
+  page.screenReaderMessage.textContent =
+    `Wrong, ${formatSeconds(QuizRules.RULES.secondsAddedPerWrongPick)} added. Keep looking.`;
 }
 
 // -----------------------------------------------------------------------------
@@ -462,8 +464,8 @@ function finishQuestion(foundRightCar) {
 
   const result = createQuestionResult(foundRightCar);
   recordQuestionResult(result);
-  const hasTimerSpedUp = adjustTimerPace(result);
-  showFullScreenCar(currentQuestion.question, describeQuestionResult(result, hasTimerSpedUp));
+  const isLimitShorter = adjustTimerPace(result);
+  showFullScreenCar(currentQuestion.question, describeQuestionResult(result, isLimitShorter));
 }
 
 /** Sums up how the question went, for the score and the score screen. */
@@ -473,20 +475,20 @@ function createQuestionResult(foundRightCar) {
     answer: question.answer,
     foundRightCar,
     wrongPickCount,
-    // The clock can run a few milliseconds past the limit before it stops.
     secondsUsed: Math.min(secondsUsed, timeLimit),
+    startSeconds: timerPace.start,
   };
-  result.points = QuizRules.calculatePoints(result);
+  result.scoreSeconds = QuizRules.calculateScoreSeconds(result);
   return result;
 }
 
 function recordQuestionResult(result) {
   questionResults.push(result);
-  roundScore += result.points;
-  page.score.textContent = roundScore;
+  roundSeconds = QuizRules.addSeconds(roundSeconds, result.scoreSeconds);
+  showTotalTime(roundSeconds);
 }
 
-/** Updates and saves the timer pace. Returns true when the timer got shorter. */
+/** Updates and saves the timer pace. Returns true when the limit got shorter. */
 function adjustTimerPace(result) {
   const previousLimit = timerPace.limit;
   timerPace = QuizRules.updateTimerPace(timerPace, result);
@@ -494,19 +496,24 @@ function adjustTimerPace(result) {
   return timerPace.limit < previousLimit;
 }
 
-/** Writes the line under the full-screen car, such as "+175 points in 2.5 seconds." */
-function describeQuestionResult(result, hasTimerSpedUp) {
-  const pointsText = `${formatPoints(result.points)} points`;
-  let description;
-  if (result.foundRightCar) {
-    description = `${pointsText} in ${formatSeconds(result.secondsUsed)}.`;
-  } else if (result.points !== 0) {
-    description = `Time ran out. ${pointsText}.`; // wrong picks cost points
-  } else {
-    description = "Time ran out. No points.";
-  }
-  if (hasTimerSpedUp) description += ` Timer is now ${formatSeconds(timerPace.limit)}.`;
-  return description;
+/**
+ * Writes the line under the full-screen car, such as "Found in 2.5 seconds." or
+ * "Found in 2.5 seconds, plus 3 seconds for 1 wrong pick."
+ */
+function describeQuestionResult(result, isLimitShorter) {
+  const answerText = result.foundRightCar
+    ? `Found in ${formatSeconds(result.secondsUsed)}`
+    : `Time ran out, which adds ${formatSeconds(result.startSeconds)}`;
+  const limitText = isLimitShorter ? ` Your time limit is now ${formatSeconds(timerPace.limit)}.` : "";
+  return `${answerText}${describeWrongPicks(result.wrongPickCount)}.${limitText}`;
+}
+
+/** Writes what the wrong picks cost, or nothing when there were none. */
+function describeWrongPicks(wrongPickCount) {
+  if (wrongPickCount === 0) return "";
+  const addedSeconds = QuizRules.calculateWrongPickSeconds(wrongPickCount);
+  const pickWord = wrongPickCount === 1 ? "pick" : "picks";
+  return `, plus ${formatSeconds(addedSeconds)} for ${wrongPickCount} wrong ${pickWord}`;
 }
 
 // -----------------------------------------------------------------------------
@@ -613,29 +620,34 @@ function goToNextQuestion() {
 function showScoreScreen() {
   currentQuestion = null;
 
-  // Read the old best score before the new one can replace it.
-  const previousBestScore = bestScores[questions.length];
-  saveScoreIfBest(previousBestScore);
+  // Read the old best time before the new one can replace it.
+  const previousBestTime = bestTimes[getRoundBestTimeName()];
+  saveTimeIfBest(previousBestTime);
 
-  page.finalScore.textContent = `You scored ${roundScore}`;
+  page.finalTime.textContent = `Your time: ${formatSeconds(roundSeconds)}`;
   page.roundSummary.textContent = describeRound();
-  page.bestScoreSummary.textContent =
-    `${describeBestScore(previousBestScore)}Your timer for the next round is ${formatSeconds(timerPace.limit)}.`;
+  page.bestTimeSummary.textContent =
+    `${describeBestTime(previousBestTime)}Your time limit for the next round is ${formatSeconds(timerPace.limit)}.`;
   page.reviewList.replaceChildren(...questionResults.map(createReviewItem));
 
   showScreen(page.scoreScreen);
-  page.finalScore.focus(); // so that screen readers start with the score
+  page.finalTime.focus(); // so that screen readers start with the score
 }
 
-/** Tells whether this round beat the old best, or was the first of its length. */
-function isNewBestScore(previousBestScore) {
-  return previousBestScore === undefined || roundScore > previousBestScore;
+/** Returns the name under which the best time for a round like this is kept. */
+function getRoundBestTimeName() {
+  return QuizRules.getBestTimeName(questions.length, timerPace.start);
 }
 
-function saveScoreIfBest(previousBestScore) {
-  if (!isNewBestScore(previousBestScore)) return;
-  bestScores[questions.length] = roundScore;
-  saveValue(STORAGE_KEYS.bestScores, bestScores);
+/** Tells whether this round was faster than the old best, or the first of its kind. */
+function isNewBestTime(previousBestTime) {
+  return previousBestTime === undefined || roundSeconds < previousBestTime;
+}
+
+function saveTimeIfBest(previousBestTime) {
+  if (!isNewBestTime(previousBestTime)) return;
+  bestTimes[getRoundBestTimeName()] = roundSeconds;
+  saveValue(STORAGE_KEYS.bestTimes, bestTimes);
 }
 
 function isRightOnFirstTry(result) {
@@ -657,15 +669,15 @@ function describeRound() {
 }
 
 /**
- * Compares this round with the old best score. The text ends with a space, so
+ * Compares this round with the old best time. The text ends with a space, so
  * that another sentence can follow. It is empty when there was no old best.
  */
-function describeBestScore(previousBestScore) {
-  if (previousBestScore === undefined) return "";
-  const questionCount = questions.length;
-  return isNewBestScore(previousBestScore)
-    ? `That beats your old best of ${previousBestScore} for ${questionCount} questions. `
-    : `Your best for ${questionCount} questions is ${previousBestScore}. `;
+function describeBestTime(previousBestTime) {
+  if (previousBestTime === undefined) return "";
+  const previousBestText = `${formatSeconds(previousBestTime)} with these settings`;
+  return isNewBestTime(previousBestTime)
+    ? `That beats your old best of ${previousBestText}. `
+    : `Your best is ${previousBestText}. `;
 }
 
 /** Creates one car in the list under the score. */
@@ -681,11 +693,12 @@ function createReviewItem(result) {
   return listItem;
 }
 
-/** Describes in a few words how a question went. */
+/** Describes in a few words how a question went and what it added to the score. */
 function describeOutcome(result) {
-  if (!result.foundRightCar) return "Ran out of time";
-  if (result.wrongPickCount > 0) return `${result.wrongPickCount} wrong first`;
-  return `Right in ${result.secondsUsed.toFixed(1)} s`;
+  const scoreText = `${result.scoreSeconds.toFixed(1)} s`;
+  if (!result.foundRightCar) return `Ran out of time, ${scoreText}`;
+  if (result.wrongPickCount > 0) return `${result.wrongPickCount} wrong first, ${scoreText}`;
+  return `Right in ${scoreText}`;
 }
 
 // -----------------------------------------------------------------------------

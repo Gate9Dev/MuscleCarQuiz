@@ -6,9 +6,11 @@ const {
   RULES,
   areTooAlike,
   buildRound,
-  calculatePoints,
+  addSeconds,
+  calculateScoreSeconds,
   getCarName,
-  repairBestScores,
+  getBestTimeName,
+  repairBestTimes,
   repairRoundLength,
   repairTimerPace,
   updateTimerPace,
@@ -41,20 +43,31 @@ test("every round length has that many questions and never repeats a photo", () 
   }
 });
 
-test("best scores are kept per round length, and the old single best counts for 20", () => {
-  assert.deepEqual(repairBestScores(null, 3100), { 20: 3100 });
-  assert.deepEqual(repairBestScores({ 10: 1500, 20: "x", 7: 1 }, 3100), { 10: 1500 });
-  assert.deepEqual(repairBestScores(null, null), {});
-  assert.deepEqual(repairBestScores(5, null), {});
+test("the score is the time used, and each wrong pick adds 3 seconds", () => {
+  const settings = { secondsUsed: 2.54, startSeconds: 10 };
+  assert.equal(calculateScoreSeconds({ ...settings, foundRightCar: true, wrongPickCount: 0 }), 2.5);
+  assert.equal(calculateScoreSeconds({ ...settings, foundRightCar: true, wrongPickCount: 2 }), 8.5);
 });
 
-test("points reward the right car and speed, and wrong picks cost points", () => {
-  assert.equal(calculatePoints({ foundRightCar: true, wrongPickCount: 0, secondsUsed: 0 }), 200);
-  assert.equal(calculatePoints({ foundRightCar: true, wrongPickCount: 0, secondsUsed: 2.5 }), 175);
-  assert.equal(calculatePoints({ foundRightCar: true, wrongPickCount: 2, secondsUsed: 5 }), 50);
-  assert.equal(calculatePoints({ foundRightCar: true, wrongPickCount: 0, secondsUsed: 25 }), 100);
-  assert.equal(calculatePoints({ foundRightCar: false, wrongPickCount: 0, secondsUsed: 10 }), 0);
-  assert.equal(calculatePoints({ foundRightCar: false, wrongPickCount: 1, secondsUsed: 10 }), -50);
+test("running out of time adds the full setting, even when the limit is shorter", () => {
+  const timedOut = { foundRightCar: false, secondsUsed: 7, startSeconds: 10 };
+  assert.equal(calculateScoreSeconds({ ...timedOut, wrongPickCount: 0 }), 10);
+  assert.equal(calculateScoreSeconds({ ...timedOut, wrongPickCount: 1 }), 13);
+});
+
+test("adding times gives a clean decimal", () => {
+  assert.equal(addSeconds(0.1, 0.2), 0.3);
+});
+
+test("best times are kept per number of questions and seconds setting", () => {
+  assert.notEqual(getBestTimeName(20, 10), getBestTimeName(20, 5));
+  assert.notEqual(getBestTimeName(20, 10), getBestTimeName(10, 10));
+});
+
+test("damaged saved best times are left out", () => {
+  const name = getBestTimeName(20, 10);
+  assert.deepEqual(repairBestTimes({ [name]: 84.3, other: "x", another: null, negative: -1 }), { [name]: 84.3 });
+  for (const unusable of [null, undefined, 5, "x", []]) assert.deepEqual(repairBestTimes(unusable), {});
 });
 
 test("damaged saved timers fall back to one that works", () => {
@@ -71,7 +84,7 @@ test("a round length that isn't offered falls back to 20", () => {
   for (const unusable of [null, undefined, 7, "20", {}]) assert.equal(repairRoundLength(unusable), 20);
 });
 
-test("three first-try answers in a row shorten the timer, down to 3 seconds", () => {
+test("three first-try answers in a row shorten the time limit, down to 3 seconds", () => {
   const firstTryAnswer = { foundRightCar: true, wrongPickCount: 0 };
   let timerPace = { start: 10, limit: 10, streak: 0 };
   timerPace = updateTimerPace(updateTimerPace(timerPace, firstTryAnswer), firstTryAnswer);
